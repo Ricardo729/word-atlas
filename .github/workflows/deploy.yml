@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
 
 permissions:
   contents: read
@@ -18,19 +20,26 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Clone upstream (always latest, ignores fork state)
+        run: git clone --depth 1 https://github.com/designfuchen/word-atlas.git src
+
+      - name: Show upstream commit being built
+        run: |
+          echo "--- upstream HEAD ---"
+          git -C src log -1 --format='%h %ci %s'
+          echo "--------------------"
 
       - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
+        working-directory: src
         run: npm ci --no-audit --no-fund
 
-      - name: Build (base = /word-atlas/)
+      - name: Build with base path
+        working-directory: src
         env:
           ATLAS_BASE: /word-atlas/
         run: npm run build
@@ -38,7 +47,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: src/dist
 
   deploy:
     needs: build
